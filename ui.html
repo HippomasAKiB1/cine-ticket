@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doomsday Radar</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23160E1F' stroke='%23FFB23F' stroke-width='2'/%3E%3Cpath d='M16 16 L27 7' stroke='%23FFB23F' stroke-width='3'/%3E%3Ccircle cx='22' cy='20' r='3' fill='%23FFB23F'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Big+Shoulders+Display:wght@700;800;900&display=swap">
+<style>
+:root{
+  --night:#160E1F; --plum:#21162D; --plum-2:#2C1E3B; --line:#3A2A4A;
+  --amber:#FFB23F; --amber-soft:rgba(255,178,63,.16); --ash:#C9BFD3; --ash-dim:#9A8CA9;
+  --red:#FF5A4E; --mint:#8BE3B9; --white:#FFF6E6;
+  --display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+  --body:"Barlow",system-ui,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--night);color:var(--ash);font:16px/1.5 var(--body);font-variant-numeric:tabular-nums;min-height:100vh}
+a{color:var(--amber)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+[hidden]{display:none!important}
+
+.app{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(360px,1fr);grid-template-rows:auto 1fr;min-height:100vh}
+header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:14px 28px;border-bottom:1px solid var(--line)}
+.brand{margin:0;font-family:var(--display);font-weight:900;font-size:30px;line-height:1;color:var(--white);letter-spacing:.01em}
+.brand span{display:block;margin-top:4px;font:500 14px/1.2 var(--body);color:var(--ash-dim);letter-spacing:0}
+.grow{flex:1}
+.conn{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ash-dim)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ash-dim)}
+.dot.ok{background:var(--mint)}
+.dot.bad{background:var(--red)}
+
+.radar-wrap{display:flex;flex-direction:column;align-items:center;gap:18px;padding:24px 28px;min-width:0}
+#radar{width:100%;max-width:min(76vh,780px);aspect-ratio:1;display:block}
+.contacts,.scope-bar{width:100%;max-width:min(76vh,780px)}
+.scope-bar{display:flex;justify-content:flex-end;margin-top:-12px}
+.contacts h2{margin:0 0 8px;font-family:var(--display);font-weight:800;font-size:24px;color:var(--white)}
+.contacts ol{list-style:none;margin:0;padding:0}
+.contacts li{display:grid;grid-template-columns:56px 1fr auto;column-gap:14px;padding:10px 0;border-top:1px solid var(--line);align-items:center}
+.ccode{grid-row:1/3;font-family:var(--display);font-weight:800;font-size:24px;color:var(--amber)}
+.cname{color:var(--white);font-weight:600}
+.cname em{font-style:normal;font-weight:500;color:var(--amber);margin-left:8px}
+.cmeta{grid-column:2;font-size:14px;color:var(--ash-dim)}
+.contacts li a{grid-column:3;grid-row:1/3;font-weight:600}
+.contacts p{margin:0}
+
+.side{border-left:1px solid var(--line);padding:28px;display:flex;flex-direction:column;gap:28px;min-width:0;overflow:auto;max-height:calc(100vh - 67px)}
+.status h2{margin:0;font-family:var(--display);font-weight:900;font-size:clamp(48px,5.4vw,84px);line-height:.92;color:var(--white);letter-spacing:.005em}
+.status p{margin:10px 0 0;max-width:56ch;font-size:17px}
+body.found .status h2{color:var(--amber)}
+body.error .status h2{color:var(--red)}
+
+.target{margin-top:18px;display:grid;grid-template-columns:auto 1fr;gap:4px 18px;padding:16px 18px;background:var(--plum);border-left:3px solid var(--amber)}
+.target dt{color:var(--ash-dim);font-size:14px;padding-top:2px}
+.target dd{margin:0;color:var(--white);font-weight:500}
+
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 18px;border-radius:6px;border:1px solid var(--line);background:var(--plum);color:var(--white);font-weight:600;text-decoration:none;cursor:pointer}
+.btn:hover{border-color:var(--ash-dim)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.primary{background:var(--amber);border-color:var(--amber);color:var(--night)}
+.btn.primary.big{min-height:56px;padding:0 28px;font-family:var(--display);font-weight:800;font-size:26px;letter-spacing:.02em}
+.btn.danger{background:var(--red);border-color:var(--red);color:var(--night)}
+.btn.quiet{background:none;border-color:transparent;color:var(--ash)}
+.btn.quiet:hover{border-color:var(--line)}
+
+section.panel{border-top:1px solid var(--line);padding-top:18px}
+.panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.panel h3{margin:0;font-family:var(--display);font-weight:800;font-size:24px;color:var(--white);letter-spacing:.01em}
+.link{background:none;border:0;padding:0;color:var(--amber);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.muted{color:var(--ash-dim)}
+.note{margin:8px 0 0;font-size:15px}
+.note.warn{color:var(--amber)}
+
+ul.people,ol.log,ol.hist{list-style:none;margin:0;padding:0}
+.people li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(58,42,74,.6)}
+.people li:last-child{border-bottom:0}
+.addr{color:var(--white);overflow-wrap:anywhere}
+.tag{flex:none;font-size:14px;font-weight:600;text-align:right;max-width:60%}
+.tag.ok{color:var(--mint)} .tag.bad{color:var(--red)} .tag.wait{color:var(--amber)} .tag.idle{color:var(--ash-dim);font-weight:500}
+
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:500;color:var(--ash-dim);padding:0 8px 6px 0;white-space:nowrap}
+td:not(:first-child){white-space:nowrap}
+td{padding:8px 8px 8px 0;border-top:1px solid rgba(58,42,74,.6);color:var(--white)}
+tr.is-target td{color:var(--amber)}
+td a{font-weight:600}
+
+.log li{display:grid;grid-template-columns:70px 1fr;gap:10px;padding:5px 0;font-size:14px}
+.log time{color:var(--ash-dim)}
+.log .error{color:var(--red)} .log .found{color:var(--amber)} .log .ok{color:var(--mint)}
+.hist li{padding:8px 0;border-bottom:1px solid rgba(58,42,74,.6);font-size:14px}
+details summary{cursor:pointer;color:var(--ash);margin-top:12px}
+
+dialog{background:var(--plum);color:var(--ash);border:1px solid var(--line);border-radius:10px;padding:0;width:min(580px,94vw);max-height:92vh}
+dialog::backdrop{background:rgba(10,6,14,.72)}
+dialog form{padding:26px 28px;display:grid;gap:16px}
+dialog h2{margin:0;font-family:var(--display);font-weight:900;font-size:36px;color:var(--white)}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
+legend{font-family:var(--display);font-weight:800;font-size:22px;color:var(--white);margin-bottom:4px}
+label{display:grid;gap:6px;font-weight:500;color:var(--white)}
+label small{font-weight:400;color:var(--ash-dim)}
+input[type=text],input[type=email],input[type=password],input[type=number],select,textarea{width:100%;background:var(--night);border:1px solid var(--line);border-radius:6px;padding:10px 12px;color:var(--white)}
+textarea{min-height:96px;resize:vertical}
+input:disabled,textarea:disabled{opacity:.6;cursor:not-allowed}
+.check{display:flex;align-items:center;gap:10px;font-weight:500}
+.check input{width:18px;height:18px;accent-color:var(--amber)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.form-error{color:var(--red);margin:0}
+.form-actions{display:flex;justify-content:flex-end;gap:10px}
+
+.stopped{position:fixed;inset:0;background:rgba(22,14,31,.94);display:grid;place-items:center;text-align:center;padding:24px;z-index:5}
+.stopped h2{font-family:var(--display);font-weight:900;font-size:56px;color:var(--white);margin:0}
+
+@media (max-width:900px){
+  .app{grid-template-columns:1fr}
+  .side{border-left:0;border-top:1px solid var(--line);max-height:none}
+  .radar-wrap{padding:16px}
+  header{padding:12px 16px;flex-wrap:wrap}
+  .row2{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1 class="brand">Doomsday Radar<span id="subtitle">Star Cineplex ticket watch</span></h1>
+    <div class="grow"></div>
+    <div class="conn"><span class="dot" id="connDot"></span><span id="connText">Connecting</span></div>
+    <button class="btn quiet" id="openSettings" type="button" disabled>Settings</button>
+    <button class="btn quiet" id="quitBtn" type="button">Quit</button>
+  </header>
+
+  <div class="radar-wrap">
+    <canvas id="radar" role="img" aria-label="Radar scope of Star Cineplex branches around Dhaka"></canvas>
+    <div class="scope-bar"><button class="btn quiet" id="sweepBtn" type="button" aria-pressed="true">Sweep: On</button></div>
+    <section class="contacts" aria-live="polite">
+      <h2 id="contactsTitle">Branches with shows</h2>
+      <ol id="contacts"></ol>
+      <p class="muted" id="noContacts">None yet. A branch lights up on the radar and appears here the moment it lists shows.</p>
+    </section>
+  </div>
+
+  <aside class="side">
+    <section class="status">
+      <h2 id="headline" aria-live="polite">Starting up</h2>
+      <p id="subline">Loading branches and showtimes.</p>
+      <dl class="target" id="targetBox" hidden></dl>
+      <div class="actions">
+        <a class="btn primary big" id="bookBtn" target="_blank" rel="noopener" hidden>Book seats</a>
+        <button class="btn danger" id="stopAlarm" type="button" hidden>Stop alarm</button>
+        <button class="btn" id="scanNow" type="button">Scan now</button>
+        <button class="btn" id="testAlert" type="button">Send test alert</button>
+      </div>
+    </section>
+
+    <section class="panel" id="showsPanel" hidden>
+      <div class="panel-head"><h3 id="showsTitle">Shows</h3></div>
+      <table><thead><tr><th>Branch</th><th>When</th><th>Format</th><th>Seats left</th><th></th></tr></thead><tbody id="showsBody"></tbody></table>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h3>Who gets alerted</h3><button class="link" id="editPeople" type="button">Edit</button></div>
+      <ul class="people" id="people"></ul>
+      <p class="note" id="peopleNote"></p>
+      <p class="note muted" id="pushNote"></p>
+      <details id="histWrap" hidden><summary>Alert history</summary><ol class="hist" id="hist"></ol></details>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h3>Activity</h3><span class="muted" id="pollCount"></span></div>
+      <ol class="log" id="log"></ol>
+    </section>
+  </aside>
+</div>
+
+<dialog id="settings">
+  <form id="settingsForm" method="dialog">
+    <h2>Settings</h2>
+    <fieldset>
+      <legend>What to watch</legend>
+      <label>Movie <select id="fMovie"></select></label>
+      <div class="row2">
+        <label>City <select id="fCity"></select></label>
+        <label>Preferred branch <select id="fVenue"></select></label>
+      </div>
+      <label>Check every (seconds) <small>15 to 600. Every 30 seconds is gentle and fast enough.</small>
+        <input type="number" id="fPoll" min="15" max="600" step="5"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Email alerts</legend>
+      <label>Send alerts to <small>One email address per line.</small><textarea id="fTo" spellcheck="false"></textarea></label>
+      <div class="row2">
+        <label>Send from (Gmail) <input type="email" id="fUser" autocomplete="off" placeholder="you@gmail.com"></label>
+        <label>Gmail app password <input type="password" id="fPass" autocomplete="new-password"></label>
+      </div>
+      <p class="note muted">Use an app password, not your Gmail password. Turn on 2-Step Verification, then create one at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a>.</p>
+    </fieldset>
+    <fieldset>
+      <legend>On this PC and your phone</legend>
+      <label>Phone push topic <small>Optional. Install the ntfy app and subscribe to the same hard-to-guess name.</small>
+        <input type="text" id="fTopic" autocomplete="off" placeholder="doomsday-yourname-x7k2"></label>
+      <label class="check"><input type="checkbox" id="fOpen"> Open the seat page automatically</label>
+      <label class="check"><input type="checkbox" id="fAlarm"> Ring a loud alarm on this PC</label>
+    </fieldset>
+    <p class="note" id="envNote" hidden>Locked fields come from the <strong>.env</strong> file in the app folder. Edit that file to change them; the app picks up changes within one scan.</p>
+    <p class="form-error" id="formError" hidden></p>
+    <div class="form-actions">
+      <button class="btn quiet" type="button" id="cancelSettings">Cancel</button>
+      <button class="btn primary" type="submit">Save settings</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="stopped" id="stopped" hidden>
+  <div><h2>Radar is off</h2><p>Nothing is being watched. Start it again with the Doomsday Radar shortcut.</p></div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let S = null, offset = 0, quitting = false;
+
+function setHTML(el, html){ if (el.__h !== html){ el.innerHTML = html; el.__h = html; } }
+function setText(el, t){ if (el.textContent !== t) el.textContent = t; }
+function fmtTime(t){ if(!t) return ""; const [h,m] = t.split(":").map(Number); return `${(h%12)||12}:${String(m).padStart(2,"0")} ${h>=12?"PM":"AM"}`; }
+function fmtDate(d){ const x = new Date(d+"T00:00:00"); return isNaN(x) ? d : x.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"}); }
+function venue(id){ return (S && S.venues.find(v => v.id === id)) || {name:"Unknown branch", code:"?"}; }
+function parseEmails(t){ return (t||"").split(/[,;\s]+/).filter(Boolean); }
+function secsLeft(){ return S && S.next_poll ? Math.max(0, Math.round(S.next_poll - (Date.now()/1000 + offset))) : null; }
+
+async function api(path, body){
+  const opt = body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`);
+  return j;
+}
+
+async function refresh(){
+  if (quitting) return;
+  try {
+    S = await api("/api/state");
+    offset = S.server_time - Date.now()/1000;
+    render();
+  } catch (e) {
+    $("#connDot").className = "dot bad";
+    setText($("#connText"), "App not responding");
+  }
+}
+
+function render(){
+  const found = S.shows.length > 0, err = S.api_ok === false, secs = secsLeft();
+  document.body.classList.toggle("found", found);
+  document.body.classList.toggle("error", err && !found);
+  $("#openSettings").disabled = false;
+  $("#connDot").className = "dot " + (S.api_ok === false ? "bad" : S.api_ok ? "ok" : "");
+  setText($("#connText"), S.api_ok === false ? "Star Cineplex unreachable" : S.api_ok ? "Connected" : "Connecting");
+  setText($("#subtitle"), `Watching ${S.movie.title} at Star Cineplex`);
+  setText($("#pollCount"), S.polls ? `${S.polls} scan${S.polls === 1 ? "" : "s"}` : "");
+  const next = secs === null ? "" : secs <= 1 ? "Scanning now." : `Next scan in ${secs}s.`;
+
+  // branches with shows (S.shows is sorted by date and time, so each branch's first entry is its earliest show)
+  const byV = {};
+  for (const s of S.shows) (byV[s.venueId] ||= []).push(s);
+  setHTML($("#contacts"), Object.entries(byV).map(([id, list]) => {
+    const v = venue(id), first = list[0], seats = list.reduce((n, s) => n + (s.available || 0), 0);
+    return `<li><span class="ccode">${esc(v.code)}</span><span class="cname">${esc(v.name)}${list.some(s => s.target) ? "<em>Best pick</em>" : ""}</span>
+      <span class="cmeta">${list.length} show${list.length > 1 ? "s" : ""}, first ${esc(fmtDate(first.date))} at ${esc(fmtTime(first.time))}, ${seats} seats left</span>
+      <a href="${esc(first.url)}" target="_blank" rel="noopener">Book</a></li>`;
+  }).join(""));
+  $("#noContacts").hidden = found;
+  setText($("#contactsTitle"), found ? `Branches with shows (${Object.keys(byV).length})` : "Branches with shows");
+
+  // headline
+  const t = S.shows.find(s => s.target);
+  if (found && t) {
+    setText($("#headline"), t.status === "Selling" ? "On sale now" : "Shows listed");
+    const v = venue(t.venueId);
+    const names = Object.keys(byV).map(id => venue(id).name);
+    const where = names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+    setText($("#subline"), `${S.shows.length} show${S.shows.length === 1 ? "" : "s"} at ${where}${S.found_at ? ", first seen " + S.found_at : ""}. Your best pick is below. Seats are held for only 2 minutes once you choose them.`);
+    const q = S.queue;
+    const queueText = !q ? "Unknown" : q.isActive ? `Active${q.opensAt ? ", opens " + new Date(q.opensAt).toLocaleTimeString() : ""}. Stay on the page.` : "Not active";
+    setHTML($("#targetBox"), `<dt>Branch</dt><dd>${esc(v.name)}</dd><dt>When</dt><dd>${esc(fmtDate(t.date))}, ${esc(fmtTime(t.time))}</dd>
+      <dt>Format</dt><dd>${esc(t.format)}</dd><dt>Status</dt><dd>${t.status === "Selling" ? "On sale" : esc(t.status) + ". Not bookable yet; you'll be alerted again when it opens."}</dd><dt>Seats left</dt><dd>${t.available ?? "?"} of ${t.total ?? "?"}</dd><dt>Waiting room</dt><dd>${esc(queueText)}</dd>`);
+    $("#targetBox").hidden = false;
+    $("#bookBtn").href = t.url; $("#bookBtn").hidden = false;
+  } else {
+    $("#targetBox").hidden = true; $("#bookBtn").hidden = true;
+    if (err) { setText($("#headline"), "Can't reach Star Cineplex"); setText($("#subline"), `${S.last_error || "Network error"}. Retrying automatically. ${next}`); }
+    else if (!S.polls) { setText($("#headline"), "Starting up"); setText($("#subline"), "Loading branches and showtimes."); }
+    else { setText($("#headline"), "No shows yet"); setText($("#subline"), `Checking ${S.venues.length} branches for ${S.movie.title}. ${next} You'll be alerted the moment a show appears.`); }
+  }
+  $("#stopAlarm").hidden = !S.alarm_on;
+
+  // shows table
+  $("#showsPanel").hidden = !found;
+  setText($("#showsTitle"), `Shows found (${S.shows.length})`);
+  setHTML($("#showsBody"), S.shows.map(s => `<tr class="${s.target ? "is-target" : ""}"><td>${esc(venue(s.venueId).name)}</td>
+    <td>${esc(fmtDate(s.date))}, ${esc(fmtTime(s.time))}</td><td>${esc(s.format)}</td><td>${s.available ?? "?"}/${s.total ?? "?"}</td>
+    <td><a href="${esc(s.url)}" target="_blank" rel="noopener">Book</a></td></tr>`).join(""));
+
+  // people + email status
+  const people = parseEmails(S.cfg.email_to), last = S.alerts[0];
+  setHTML($("#people"), people.length ? people.map(p => {
+    let cls = "idle", txt = "Will be emailed when shows appear";
+    if (last) {
+      if (last.emails === null) { cls = "wait"; txt = "Sending"; }
+      else { const r = last.emails.find(r => r.to === p);
+        if (r && r.ok) { cls = "ok"; txt = `${last.kind === "test" ? "Test sent" : "Sent"} ${last.time}`; }
+        else if (r) { cls = "bad"; txt = `Not sent: ${r.error}`; } }
+    }
+    return `<li><span class="addr">${esc(p)}</span><span class="tag ${cls}">${esc(txt)}</span></li>`;
+  }).join("") : `<li><span class="muted">No one yet. Add email addresses in Settings.</span><button class="link" type="button" data-open-settings>Add people</button></li>`);
+  const note = $("#peopleNote");
+  if (people.length && (!S.cfg.smtp_user || !S.cfg.has_pass)) { note.className = "note warn"; setText(note, "Emails can't go out yet: set the sending Gmail and its app password in Settings."); }
+  else if (people.length && !S.alerts.some(a => a.kind === "test")) { note.className = "note muted"; setText(note, "Send a test alert to make sure everyone receives it."); }
+  else setText(note, "");
+  const lp = S.alerts.find(a => a.push);
+  setText($("#pushNote"), !S.cfg.ntfy_topic ? "Phone push is off." :
+    `Phone push to "${S.cfg.ntfy_topic}": ${!lp ? "nothing sent yet" : lp.push.ok ? "last one delivered at " + lp.time : "failed (" + lp.push.error + ")"}.`);
+  $("#histWrap").hidden = !S.alerts.length;
+  setHTML($("#hist"), S.alerts.map(a => {
+    const ok = a.emails ? a.emails.filter(r => r.ok).length : 0, n = a.emails ? a.emails.length : 0;
+    const em = a.emails === null ? "emails sending" : n ? `${ok} of ${n} emails sent` : "no recipients";
+    return `<li><strong>${esc(a.time)}</strong> ${esc(a.title)}${a.show ? ": " + esc(a.show) : ""}. <span class="muted">${esc(em)}</span></li>`;
+  }).join(""));
+
+  // log
+  setHTML($("#log"), S.events.map(e => `<li><time>${esc(e.time)}</time><span class="${esc(e.level)}">${esc(e.msg)}</span></li>`).join(""));
+}
+
+// ---- radar scope ----
+// A plan-position display: the beam sweeps clockwise from north and paints returns into a phosphor layer that decays.
+// Branch positions are approximate real coordinates; the scope is centred on Gulshan, Dhaka.
+const TAU = Math.PI * 2, SITE = [23.792, 90.415], INNER_KM = 16, OUTER_KM = 320, SWEEP_S = 4, PERSIST_S = 2.6;
+const GEO = {
+  "centrepoint-uttara": [23.8690, 90.4000], "bashundhara-city": [23.7509, 90.3905],
+  "bangladesh-military-museum": [23.7640, 90.3890], "shimanto-shambhar": [23.7385, 90.3800],
+  "sks-tower": [23.7790, 90.4005], "sony-square": [23.7985, 90.3535],
+  "shimanto-tower-narayanganj": [23.6235, 90.4995], "bali-arcade": [22.3590, 91.8360],
+  "finlay-square-chattogram": [22.3665, 91.8225],
+};
+const rangeFrac = km => km <= INNER_KM ? 0.7 * km / INNER_KM : Math.min(1, 0.7 + 0.3 * Math.log(km / INNER_KM) / Math.log(OUTER_KM / INNER_KM));
+function rng(seed){ return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const CLUTTER = (() => {  // stable ground clutter around the site, plus a few rain cells
+  const r = rng(11), out = [];
+  for (let i = 0; i < 650; i++) out.push({b: r() * TAU, f: 0.02 + Math.pow(r(), 2.4) * 0.4, s: 0.08 + r() * 0.35, w: 1 + r() * 1.8});
+  for (let k = 0; k < 4; k++) {
+    const cb = r() * TAU, cf = 0.5 + r() * 0.4;
+    for (let i = 0; i < 110; i++) out.push({b: cb + (r() - 0.5) * 0.22, f: cf + (r() - 0.5) * 0.08, s: 0.04 + r() * 0.12, w: 1 + r() * 2.5});
+  }
+  return out;
+})();
+
+const cv = $("#radar"), g = cv.getContext("2d");
+const pcv = document.createElement("canvas"), p = pcv.getContext("2d", {willReadFrequently: true});    // phosphor layer
+const bcv = document.createElement("canvas"), gr = bcv.getContext("2d");   // static graticule
+let W = 0, C = 0, R = 0, U = 1, targets = [], targetKey = "", staticKey = null;
+let animate = localStorage.getItem("radarSweep") ? localStorage.getItem("radarSweep") === "on" : !reduceMotion;
+const firstSeen = {};
+const DISPLAY = () => getComputedStyle(document.body).getPropertyValue("--display").trim();
+const xy = (b, f) => [C + Math.sin(b) * f * R, C - Math.cos(b) * f * R];
+const inArc = (b, a0, span) => ((b - a0) % TAU + TAU) % TAU <= span;
+
+function fit(){
+  const px = Math.max(2, Math.round(cv.getBoundingClientRect().width * (devicePixelRatio || 1)));
+  if (px === W) return;
+  W = px; C = W / 2; R = W / 2 * 0.84; U = W / 760;
+  for (const c of [cv, pcv, bcv]) { c.width = px; c.height = px; }
+  drawGraticule(); targetKey = "";
+}
+new ResizeObserver(fit).observe(cv);
+if (document.fonts) document.fonts.ready.then(() => { W = 0; });  // re-measure labels once the real fonts load
+
+function drawGraticule(){
+  gr.clearRect(0, 0, W, W);
+  const glass = gr.createRadialGradient(C, C, 0, C, C, R);
+  glass.addColorStop(0, "#17110d"); glass.addColorStop(1, "#0b0807");
+  gr.fillStyle = glass; gr.beginPath(); gr.arc(C, C, R, 0, TAU); gr.fill();
+  gr.strokeStyle = "#3A2A4A"; gr.lineWidth = 5 * U; gr.beginPath(); gr.arc(C, C, R + 3.5 * U, 0, TAU); gr.stroke();
+  gr.lineWidth = Math.max(1, U);
+  for (let d = 0; d < 360; d += 30) {  // bearing lines
+    const [x, y] = xy(d * Math.PI / 180, 1);
+    gr.strokeStyle = d % 90 ? "rgba(255,186,92,.06)" : "rgba(255,186,92,.11)";
+    gr.beginPath(); gr.moveTo(C, C); gr.lineTo(x, y); gr.stroke();
+  }
+  gr.font = `500 ${11 * U}px Barlow, system-ui, sans-serif`; gr.textAlign = "left"; gr.textBaseline = "bottom";
+  for (const km of [4, 8, 12, 16, 50, 200]) {  // range rings
+    const f = rangeFrac(km);
+    gr.strokeStyle = km === INNER_KM ? "rgba(255,186,92,.26)" : "rgba(255,186,92,.12)";
+    gr.setLineDash(km > INNER_KM ? [2 * U, 6 * U] : []);
+    gr.beginPath(); gr.arc(C, C, f * R, 0, TAU); gr.stroke();
+    const [x, y] = xy(Math.PI / 4, f);  // labels sit in the empty north-east quadrant
+    gr.fillStyle = "rgba(255,186,92,.42)"; gr.fillText(`${km} km`, x + 3 * U, y - 2 * U);
+  }
+  gr.setLineDash([]);
+  gr.strokeStyle = "rgba(255,186,92,.35)";
+  for (let d = 0; d < 360; d += 5) {  // rim ticks
+    const a = d * Math.PI / 180, len = d % 30 ? (d % 10 ? 5 : 9) : 14;
+    const [x1, y1] = xy(a, 1), [x2, y2] = xy(a, 1 - len * U / R);
+    gr.beginPath(); gr.moveTo(x1, y1); gr.lineTo(x2, y2); gr.stroke();
+  }
+  gr.font = `600 ${12 * U}px Barlow, system-ui, sans-serif`; gr.textAlign = "center"; gr.textBaseline = "middle"; gr.fillStyle = "rgba(201,191,211,.75)";
+  for (let d = 0; d < 360; d += 30) { const [x, y] = xy(d * Math.PI / 180, 1 + 22 * U / R); gr.fillText(String(d).padStart(3, "0"), x, y); }
+  gr.strokeStyle = "rgba(255,214,150,.8)"; gr.lineWidth = 1.5 * U; gr.beginPath();  // radar site
+  gr.moveTo(C - 6 * U, C); gr.lineTo(C + 6 * U, C); gr.moveTo(C, C - 6 * U); gr.lineTo(C, C + 6 * U); gr.stroke();
+}
+
+function buildTargets(){
+  const byVenue = {};
+  for (const s of S.shows) (byVenue[s.venueId] ||= []).push(s);
+  const key = W + "|" + S.cfg.preferred_venue + "|" + S.venues.map(v => v.id + ":" + (byVenue[v.id] || []).map(s => s.available + (s.target ? "*" : "")).join("/")).join(",");
+  if (key === targetKey) return;
+  targetKey = key;
+  const list = S.venues.map((v, i) => {
+    const geo = GEO[v.slug];
+    let b = (i * 2.399) % TAU, f = 0.6;  // unknown branch: spread it out
+    if (geo) {
+      const dy = (geo[0] - SITE[0]) * 111.2, dx = (geo[1] - SITE[1]) * 111.2 * Math.cos(SITE[0] * Math.PI / 180);
+      b = (Math.atan2(dx, dy) + TAU) % TAU; f = rangeFrac(Math.hypot(dx, dy));
+    }
+    const shows = byVenue[v.id] || [], [x, y] = xy(b, f);
+    return {v, x, y, shows, live: shows.length > 0, seats: shows.reduce((n, s) => n + (s.available || 0), 0),
+            best: shows.some(s => s.target), preferred: v.slug === S.cfg.preferred_venue};
+  });
+  for (let k = 0; k < 8; k++) for (const a of list) for (const o of list) {  // nudge blips that overlap (Chattogram pair)
+    if (a === o) continue;
+    const dx = a.x - o.x, dy = a.y - o.y, d = Math.hypot(dx, dy), min = 18 * U;
+    if (d < min) { const ux = d ? dx / d : 1, uy = d ? dy / d : 0, m = (min - d) / 2; a.x += ux * m; a.y += uy * m; o.x -= ux * m; o.y -= uy * m; }
+  }
+  for (const t of list) { t.b = (Math.atan2(t.x - C, C - t.y) + TAU) % TAU; t.f = Math.hypot(t.x - C, t.y - C) / R; }
+
+  const line = (text, size, weight, family, color) => ({text, size: size * U, font: `${weight} ${size * U}px ${family}`, color});
+  const boxes = [];
+  for (const t of [...list].sort((a, b) => b.live - a.live)) {  // branches with shows get the best label spots
+    const n = t.shows.length;
+    t.lines = t.live
+      ? [line(t.v.code, 17, 800, DISPLAY(), "#FFF6E6"), line(t.v.name, 12.5, 600, "Barlow, sans-serif", "#FFB23F"),
+         line(`${n} show${n > 1 ? "s" : ""}, ${t.seats} seats left`, 12, 500, "Barlow, sans-serif", "#FFD99A")]
+      : [line(t.v.code, 14, 800, DISPLAY(), "rgba(201,191,211,.82)"), line(t.v.name.split(",")[0], 11, 500, "Barlow, sans-serif", "rgba(154,140,169,.85)")];
+    const w = Math.max(...t.lines.map(l => { g.font = l.font; return g.measureText(l.text).width; }));
+    const h = t.lines.reduce((s, l) => s + l.size * 1.25, 0), off = 16 * U, m = 5 * U;
+    const cands = [[off, -h / 2], [-off - w, -h / 2], [-w / 2, off], [-w / 2, -off - h], [off, 0], [-off - w, -h]];
+    let pick = cands[0];
+    for (const [ox, oy] of cands) {
+      const bx = t.x + ox, by = t.y + oy;
+      const clash = bx < m || by < m || bx + w > W - m || by + h > W - m
+        || boxes.some(o => bx < o.x + o.w + m && bx + w + m > o.x && by < o.y + o.h + m && by + h + m > o.y)
+        || list.some(o => o !== t && o.x > bx - m && o.x < bx + w + m && o.y > by - m && o.y < by + h + m);
+      if (!clash) { pick = [ox, oy]; break; }
+    }
+    t.box = {x: t.x + pick[0], y: t.y + pick[1], w, h};
+    boxes.push(t.box);
+  }
+  targets = list;
+}
+
+function echo(ctx, t, k){  // a radar return: a short arc, wider in bearing than in range
+  const r = t.f * R, half = (t.live ? 10 : 5.5) * U / Math.max(r, 1);
+  ctx.strokeStyle = t.live ? `rgba(255,232,180,${k})` : `rgba(255,186,92,${0.6 * k})`;
+  ctx.lineWidth = (t.live ? 6.5 : 3.2) * U;
+  ctx.beginPath(); ctx.arc(C, C, r, t.b - Math.PI / 2 - half, t.b - Math.PI / 2 + half); ctx.stroke();
+  if (t.live) { ctx.fillStyle = `rgba(255,170,70,${0.2 * k})`; ctx.beginPath(); ctx.arc(t.x, t.y, 15 * U, 0, TAU); ctx.fill(); }
+}
+
+function sweep(a0, span){
+  p.globalCompositeOperation = "lighter";
+  p.fillStyle = "rgba(255,170,70,.045)";  // receiver noise floor
+  p.beginPath(); p.moveTo(C, C); p.arc(C, C, R, a0 - Math.PI / 2, a0 + span - Math.PI / 2); p.closePath(); p.fill();
+  const speck = (b, f, a, w) => { const [x, y] = xy(b, f); p.fillStyle = `rgba(255,186,92,${a})`; p.fillRect(x, y, w * U, w * U); };
+  for (let i = 0, n = Math.ceil(span * 220); i < n; i++) speck(a0 + Math.random() * span, Math.sqrt(Math.random()), Math.random() * 0.4, 1 + Math.random() * 1.2);
+  for (const k of CLUTTER) if (inArc(k.b, a0, span)) speck(k.b, k.f, k.s * (0.9 + Math.random() * 0.7), k.w);
+  for (const t of targets) if (inArc(t.b, a0, span)) echo(p, t, 1);
+  p.globalCompositeOperation = "source-over";
+}
+
+function fade(){
+  p.globalCompositeOperation = "destination-out";
+  p.fillStyle = `rgba(0,0,0,${1 - Math.exp(-0.12 / PERSIST_S)})`;
+  p.fillRect(0, 0, W, W);
+  p.globalCompositeOperation = "source-over";
+}
+
+function clean(){  // 8-bit alpha stalls a few levels above zero; clear that residue so old echoes don't ghost
+  const img = p.getImageData(0, 0, W, W), d = img.data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 10) d[i] = 0;
+  p.putImageData(img, 0, 0);
+}
+
+function drawTags(t){
+  for (const tg of targets) {
+    const box = tg.box;
+    const ax = Math.min(Math.max(tg.x, box.x), box.x + box.w), ay = Math.min(Math.max(tg.y, box.y), box.y + box.h);
+    g.strokeStyle = tg.live ? "rgba(255,214,150,.75)" : "rgba(154,140,169,.32)"; g.lineWidth = U;
+    g.beginPath(); g.moveTo(tg.x, tg.y); g.lineTo(ax, ay); g.stroke();
+    if (tg.live) {
+      g.fillStyle = "rgba(11,8,7,.8)"; g.fillRect(box.x - 6 * U, box.y - 4 * U, box.w + 12 * U, box.h + 8 * U);
+      g.strokeStyle = "rgba(255,178,63,.6)"; g.strokeRect(box.x - 6 * U, box.y - 4 * U, box.w + 12 * U, box.h + 8 * U);
+    }
+    g.textAlign = "left"; g.textBaseline = "top";
+    let y = box.y;
+    for (const l of tg.lines) { g.font = l.font; g.fillStyle = l.color; g.fillText(l.text, box.x, y); y += l.size * 1.25; }
+    if (tg.live) {  // new contact: blinking box for 20 s after a branch first lists shows
+      firstSeen[tg.v.id] ||= t;
+      if (t - firstSeen[tg.v.id] < 20000 && (!animate || Math.floor(t / 450) % 2 === 0)) {
+        const s = 13 * U; g.strokeStyle = "#FFF6E6"; g.lineWidth = 1.5 * U; g.strokeRect(tg.x - s, tg.y - s, 2 * s, 2 * s);
+      }
+    }
+    if (tg.best) {  // best pick: corner brackets
+      const s = 20 * U, k = 7 * U; g.strokeStyle = "#FFF6E6"; g.lineWidth = 2 * U; g.beginPath();
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(tg.x + sx * s, tg.y + sy * (s - k)); g.lineTo(tg.x + sx * s, tg.y + sy * s); g.lineTo(tg.x + sx * (s - k), tg.y + sy * s); }
+      g.stroke();
+    } else if (tg.preferred) {
+      g.strokeStyle = "rgba(255,246,230,.5)"; g.lineWidth = U; g.setLineDash([3 * U, 3 * U]);
+      g.beginPath(); g.arc(tg.x, tg.y, 11 * U, 0, TAU); g.stroke(); g.setLineDash([]);
+    }
+  }
+}
+
+function drawReadouts(a){
+  const live = targets.filter(t => t.live).length, secs = secsLeft(), pad = 12 * U, lh = 17 * U, dim = "rgba(201,191,211,.7)";
+  g.font = `500 ${12.5 * U}px Barlow, system-ui, sans-serif`; g.fillStyle = dim;
+  g.textBaseline = "top"; g.textAlign = "left";
+  g.fillText("Centred on Gulshan, Dhaka", pad, pad);
+  g.fillText(`Range ${OUTER_KM} km, compressed past ${INNER_KM} km`, pad, pad + lh);
+  g.textAlign = "right";
+  g.fillText(animate ? `Bearing ${String(Math.round(a * 180 / Math.PI) % 360).padStart(3, "0")}°` : "Still view", W - pad, pad);
+  g.fillText(animate ? `Sweep ${SWEEP_S.toFixed(1)} s` : "Sweep paused", W - pad, pad + lh);
+  g.textBaseline = "bottom"; g.textAlign = "left";
+  g.fillStyle = live ? "#FFB23F" : dim;
+  g.fillText(live ? `${live} branch${live > 1 ? "es" : ""} with shows` : "No contacts", pad, W - pad - lh);
+  g.fillStyle = dim; g.fillText(`${targets.length} branches tracked`, pad, W - pad);
+  g.textAlign = "right";
+  g.fillText(S ? `Scan ${S.polls}` : "", W - pad, W - pad - lh);
+  g.fillText(secs === null ? "" : secs <= 1 ? "Scanning" : `Next scan in ${secs} s`, W - pad, W - pad);
+}
+
+let lastT = 0, fadeAcc = 0, cleanAcc = 0;
+function frame(t){
+  if (t - lastT < 15) { requestAnimationFrame(frame); return; }  // ~60 fps is plenty; saves CPU overnight
+  fit();
+  const dt = Math.min(0.25, Math.max(0, (t - lastT) / 1000)); lastT = t;
+  if (S) buildTargets();
+  const a = ((t / 1000) % SWEEP_S) / SWEEP_S * TAU;
+  if (!animate) {
+    if (staticKey !== targetKey) { p.clearRect(0, 0, W, W); sweep(0, TAU - 1e-6); staticKey = targetKey; }
+  } else {
+    fadeAcc += dt; while (fadeAcc >= 0.12) { fade(); fadeAcc -= 0.12; }
+    cleanAcc += dt; if (cleanAcc > 1.5) { clean(); cleanAcc = 0; }
+    const span = Math.min(0.06, dt / SWEEP_S * TAU);  // after a stall, leave a gap rather than paint one bright spoke
+    if (span > 0) sweep(a - span, span);
+  }
+  g.clearRect(0, 0, W, W);
+  g.drawImage(bcv, 0, 0);
+  g.drawImage(pcv, 0, 0);
+  if (animate) {
+    const [x, y] = xy(a, 1);  // the beam
+    g.strokeStyle = "rgba(255,190,100,.14)"; g.lineWidth = 7 * U; g.beginPath(); g.moveTo(C, C); g.lineTo(x, y); g.stroke();
+    g.strokeStyle = "rgba(255,226,170,.9)"; g.lineWidth = 1.4 * U; g.beginPath(); g.moveTo(C, C); g.lineTo(x, y); g.stroke();
+  }
+  const v = g.createRadialGradient(C, C, R * 0.7, C, C, R);  // curved-glass vignette
+  v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.42)");
+  g.fillStyle = v; g.beginPath(); g.arc(C, C, R, 0, TAU); g.fill();
+  if (S) { drawTags(t); drawReadouts(a); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function syncSweepBtn(){ $("#sweepBtn").textContent = `Sweep: ${animate ? "On" : "Off"}`; $("#sweepBtn").setAttribute("aria-pressed", String(animate)); }
+$("#sweepBtn").onclick = () => { animate = !animate; staticKey = null; localStorage.setItem("radarSweep", animate ? "on" : "off"); syncSweepBtn(); };
+syncSweepBtn();
+
+// ---- actions ----
+async function act(btn, path, busyText){
+  const old = btn.textContent; btn.disabled = true; btn.textContent = busyText;
+  try { await api(path, {}); await refresh(); }
+  catch (e) { alert(e.message); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+$("#scanNow").onclick = e => act(e.currentTarget, "/api/scan-now", "Scanning");
+$("#testAlert").onclick = e => act(e.currentTarget, "/api/test-alert", "Sending");
+$("#stopAlarm").onclick = e => act(e.currentTarget, "/api/stop-alarm", "Stopping");
+$("#quitBtn").onclick = async () => {
+  if (!confirm("Quit Doomsday Radar? Nothing will be watched until you start it again.")) return;
+  quitting = true;
+  try { await api("/api/quit", {}); } catch (e) {}
+  $("#stopped").hidden = false;
+};
+
+// ---- settings ----
+const dlg = $("#settings");
+function fillVenues(city, selected){
+  const list = S.venues.filter(v => v.city === city).sort((a, b) => a.name.localeCompare(b.name));
+  $("#fVenue").innerHTML = `<option value="">No preference</option>` + list.map(v => `<option value="${esc(v.slug)}">${esc(v.name)}</option>`).join("");
+  $("#fVenue").value = list.some(v => v.slug === selected) ? selected : "";
+}
+function openSettings(){
+  if (!S) return;
+  const c = S.cfg;
+  const movies = S.movies.some(m => m.id === c.movie_id) ? S.movies : [{id: c.movie_id, title: S.movie.title, upcoming: true}, ...S.movies];
+  $("#fMovie").innerHTML = movies.map(m => `<option value="${esc(m.id)}">${esc(m.title)}${m.upcoming ? " (coming soon)" : ""}</option>`).join("");
+  $("#fMovie").value = c.movie_id;
+  const cities = [...new Set(S.venues.map(v => v.city))].sort();
+  if (!cities.includes(c.city)) cities.unshift(c.city);
+  $("#fCity").innerHTML = cities.map(x => `<option>${esc(x)}</option>`).join("");
+  $("#fCity").value = c.city;
+  fillVenues(c.city, c.preferred_venue);
+  $("#fPoll").value = c.poll_seconds;
+  $("#fTo").value = parseEmails(c.email_to).join("\n");
+  $("#fUser").value = c.smtp_user;
+  $("#fPass").value = "";
+  $("#fPass").placeholder = c.has_pass ? "Saved. Leave blank to keep it." : "16-character app password";
+  $("#fTopic").value = c.ntfy_topic;
+  $("#fOpen").checked = c.auto_open;
+  $("#fAlarm").checked = c.alarm;
+  const envFields = {email_to: "#fTo", smtp_user: "#fUser", smtp_pass: "#fPass", ntfy_topic: "#fTopic"};
+  for (const [k, sel] of Object.entries(envFields)) {
+    const locked = (c.env_keys || []).includes(k);
+    $(sel).disabled = locked;
+    $(sel).title = locked ? "Set in the .env file" : "";
+    if (locked && k === "smtp_pass") $(sel).placeholder = "Set in the .env file";
+  }
+  $("#envNote").hidden = !(c.env_keys || []).length;
+  $("#formError").hidden = true;
+  dlg.showModal();
+}
+$("#fCity").onchange = e => fillVenues(e.target.value, "");
+$("#openSettings").onclick = openSettings;
+$("#editPeople").onclick = openSettings;
+document.addEventListener("click", e => { if (e.target.closest("[data-open-settings]")) openSettings(); });
+$("#cancelSettings").onclick = () => dlg.close();
+$("#settingsForm").onsubmit = async e => {
+  e.preventDefault();
+  const data = {
+    movie_id: $("#fMovie").value, city: $("#fCity").value, preferred_venue: $("#fVenue").value,
+    poll_seconds: Number($("#fPoll").value) || 30, email_to: parseEmails($("#fTo").value).join(","),
+    smtp_user: $("#fUser").value, smtp_pass: $("#fPass").value, ntfy_topic: $("#fTopic").value,
+    auto_open: $("#fOpen").checked, alarm: $("#fAlarm").checked,
+  };
+  try { await api("/api/config", data); dlg.close(); await refresh(); }
+  catch (err) { const el = $("#formError"); el.textContent = err.message; el.hidden = false; }
+};
+
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>
